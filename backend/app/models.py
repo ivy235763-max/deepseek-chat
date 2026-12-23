@@ -34,6 +34,10 @@ class Conversation(Base):
     )
 
 
+# SQLAlchemy's MySQL dialect picks TEXT/TINYTEXT/MEDIUMTEXT/LONGTEXT by length.
+LONGTEXT_LEN = 2**32 - 1
+
+
 class Message(Base):
     __tablename__ = "messages"
 
@@ -42,8 +46,12 @@ class Message(Base):
         ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, index=True
     )
     role: Mapped[str] = mapped_column(String(10), nullable=False)
-    content: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    reasoning: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content: Mapped[str] = mapped_column(
+        Text(length=LONGTEXT_LEN), nullable=False, default=""
+    )
+    reasoning: Mapped[str | None] = mapped_column(
+        Text(length=LONGTEXT_LEN), nullable=True
+    )
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime, server_default=func.now()
     )
