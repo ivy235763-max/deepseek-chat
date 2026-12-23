@@ -52,7 +52,7 @@ DeepSeek 协议映射（思考 / 正文 / 搜索来源）由 monkeypatch 的假�
 | 登录注册 | JWT + bcrypt，`/api/auth/*` |
 | Markdown 流式渲染 | 每个 `content` 增量经 rAF 合并后由 react-markdown 渲染 |
 | 深度思考 | `thinking` + `reasoning_effort`，`reasoning_content` 以 `reasoning` 事件流式展示并落库 |
-| 联网搜索 | `tools: [deepseek_web_search]`，来源以 `search` 事件列出 |
+| 联网搜索 | `tools: [deepseek_web_search]`，来源以 `search` 事件列出。上游不支持 V4 Pro 上的服务端工具，因此开启联网搜索时自动使用 `deepseek-flash` |
 | 会话管理 | 列表 / 新建 / 删除 / 重命名 / 按用户隔离 |
 | 模型切换 | `deepseek-flash` / `deepseek-v4-pro`，按会话保存 |
 | 容器化 | 三份 Dockerfile + `docker-compose.yml` |
