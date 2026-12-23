@@ -41,11 +41,35 @@ async def stream_upstream(payload: dict) -> AsyncIterator[dict]:
 
 
 async def map_events(chunks: AsyncIterator[dict]) -> AsyncIterator[tuple[str, dict]]:
-    """Map upstream chunks to our SSE events. Extended in Task 6 for search."""
+    """Map upstream chunks to our SSE events."""
+    sources: list[dict] = []
+    seen_urls: set[str] = set()
     async for chunk in chunks:
         choice = (chunk.get("choices") or [{}])[0]
         delta = choice.get("delta") or {}
+
         if delta.get("reasoning_content"):
             yield "reasoning", {"delta": delta["reasoning_content"]}
+
+        tool_event = choice.get("server_tool_event") or {}
+        if tool_event.get("type") in ("call_started", "call_completed"):
+            yield "search", {"status": "searching"}
+            for src in tool_event.get("sources") or []:
+                _add_source(src, sources, seen_urls)
+
         if delta.get("content"):
             yield "content", {"delta": delta["content"]}
+
+        for annotation in delta.get("annotations") or []:
+            _add_source(annotation, sources, seen_urls)
+
+    if sources:
+        yield "search", {"sources": sources}
+
+
+def _add_source(src: dict, sources: list[dict], seen: set[str]) -> None:
+    url = src.get("url")
+    if not url or url in seen:
+        return
+    seen.add(url)
+    sources.append({"url": url, "title": src.get("title")})
