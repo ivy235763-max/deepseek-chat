@@ -22,5 +22,6 @@ export type Message = {
   role: 'user' | 'assistant'
   content: string
   reasoning: string | null
+  sources: Source[] | null
   created_at: string
 }

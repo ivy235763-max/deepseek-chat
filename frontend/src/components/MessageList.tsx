@@ -27,6 +27,7 @@ export default function MessageList({ messages, draft, pendingUser, ref }: Props
             <div className="bubble assistant">
               {m.reasoning && <ThinkingPanel text={m.reasoning} streaming={false} />}
               <Markdown text={m.content} />
+              {m.sources && m.sources.length > 0 && <Sources sources={m.sources} />}
             </div>
           </div>
         ),
