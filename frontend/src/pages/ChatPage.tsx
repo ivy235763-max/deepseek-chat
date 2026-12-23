@@ -20,6 +20,7 @@ export default function ChatPage({ onLogout }: { onLogout: () => void }) {
   const [banner, setBanner] = useState('')
 
   const abortRef = useRef<AbortController | null>(null)
+  const activeIdRef = useRef<number | null>(null)
   const draftRef = useRef<Draft | null>(null)
   const rafRef = useRef<number | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
@@ -62,6 +63,11 @@ export default function ChatPage({ onLogout }: { onLogout: () => void }) {
   )
 
   function selectConversation(id: number) {
+    // Abort any in-flight stream so its deltas cannot leak into the new view.
+    abortRef.current?.abort()
+    abortRef.current = null
+    draftRef.current = null
+    activeIdRef.current = id
     setActiveId(id)
     setDraft(null)
     setPendingUser(null)
@@ -96,6 +102,7 @@ export default function ChatPage({ onLogout }: { onLogout: () => void }) {
       setConversations((prev) => prev.filter((c) => c.id !== id))
       if (activeId === id) {
         setActiveId(null)
+        activeIdRef.current = null
         setMessages([])
         setDraft(null)
         setPendingUser(null)
@@ -139,7 +146,7 @@ export default function ChatPage({ onLogout }: { onLogout: () => void }) {
 
   async function send() {
     const content = input.trim()
-    if (!content || draft) return
+    if (!content || draftRef.current !== null) return
 
     let id = activeId
     if (!id) {
@@ -183,7 +190,10 @@ export default function ChatPage({ onLogout }: { onLogout: () => void }) {
     setDraft(null)
     setPendingUser(null)
 
-    if (id) await loadMessages(id)
+    // Only refresh this conversation's view if the user has not switched away.
+    if (id && activeIdRef.current === id) {
+      await loadMessages(id)
+    }
     await refreshConversations()
   }
 
