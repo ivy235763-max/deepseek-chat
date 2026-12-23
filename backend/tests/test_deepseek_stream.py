@@ -36,6 +36,71 @@ async def test_map_events_splits_reasoning_and_content():
     ]
 
 
+async def test_map_events_emits_search_status_on_call_started():
+    async def chunks():
+        yield {"choices": [{"delta": {}, "server_tool_event": {"type": "call_started", "step": 1, "call": {"action": "search"}}}]}
+        yield {"choices": [{"delta": {"content": "答"}, "finish_reason": "stop"}]}
+
+    out = [e async for e in map_events(chunks())]
+    assert ("search", {"status": "searching"}) in out
+
+
+async def test_map_events_emits_deduped_sources_from_annotations():
+    async def chunks():
+        yield {
+            "choices": [
+                {
+                    "delta": {
+                        "content": "答",
+                        "annotations": [
+                            {"url": "https://a.example", "title": "A"},
+                            {"url": "https://a.example", "title": "A again"},
+                        ],
+                    },
+                    "finish_reason": "stop",
+                }
+            ]
+        }
+
+    out = [e async for e in map_events(chunks())]
+    sources_events = [d for e, d in out if e == "search" and "sources" in d]
+    assert sources_events == [{"sources": [{"url": "https://a.example", "title": "A"}]}]
+
+
+async def test_chat_saves_reasoning(client, monkeypatch):
+    async def fake_stream(payload):
+        yield {"choices": [{"delta": {"reasoning_content": "先想"}}]}
+        yield {"choices": [{"delta": {"content": "答案"}, "finish_reason": "stop"}]}
+
+    monkeypatch.setattr(deepseek, "stream_upstream", fake_stream)
+    h, cid = await _setup_chat(client)
+    r = await client.post(
+        f"/api/conversations/{cid}/chat",
+        json={"content": "问", "thinking": True},
+        headers=h,
+    )
+    assert "event: reasoning" in r.text
+    msgs = (await client.get(f"/api/conversations/{cid}/messages", headers=h)).json()
+    assert msgs[1]["reasoning"] == "先想"
+
+
+async def test_chat_passes_web_search_tool(client, monkeypatch):
+    captured = {}
+
+    async def fake_stream(payload):
+        captured.update(payload)
+        yield {"choices": [{"delta": {"content": "答"}, "finish_reason": "stop"}]}
+
+    monkeypatch.setattr(deepseek, "stream_upstream", fake_stream)
+    h, cid = await _setup_chat(client)
+    await client.post(
+        f"/api/conversations/{cid}/chat",
+        json={"content": "问", "web_search": True},
+        headers=h,
+    )
+    assert captured["tools"] == [{"type": "deepseek_web_search"}]
+
+
 @pytest.fixture
 async def client():
     from app.db import Base, get_db, get_session_factory
