@@ -17,9 +17,12 @@ def build_payload(
     if web_search and model == "deepseek-v4-pro":
         model = "deepseek-flash"
     payload: dict = {"model": model, "messages": messages, "stream": True}
+    # Upstream defaults to thinking ON, so "off" must be stated explicitly.
     if thinking:
         payload["thinking"] = {"type": "enabled"}
         payload["reasoning_effort"] = "high"
+    else:
+        payload["thinking"] = {"type": "disabled"}
     if web_search:
         payload["tools"] = [{"type": "deepseek_web_search"}]
     return payload

@@ -18,7 +18,7 @@ def test_build_payload_enables_thinking_and_effort():
 def test_build_payload_adds_web_search_tool():
     payload = build_payload([{"role": "user", "content": "hi"}], "deepseek-flash", False, True)
     assert payload["tools"] == [{"type": "deepseek_web_search"}]
-    assert "thinking" not in payload
+    assert payload["thinking"] == {"type": "disabled"}
     assert payload["model"] == "deepseek-flash"
 
 

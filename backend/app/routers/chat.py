@@ -1,4 +1,5 @@
 import asyncio
+import json
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -67,6 +68,7 @@ async def chat(
     async def event_stream() -> AsyncIterator[str]:
         content = ""
         reasoning = ""
+        sources: list[dict] = []
         failed = False
 
         async def persist() -> Message:
@@ -76,6 +78,7 @@ async def chat(
                     role="assistant",
                     content=content,
                     reasoning=reasoning or None,
+                    sources=json.dumps(sources, ensure_ascii=False) if sources else None,
                 )
                 save_db.add(saved)
                 await save_db.execute(
@@ -93,6 +96,8 @@ async def chat(
                     content += data.get("delta", "")
                 elif event == "reasoning":
                     reasoning += data.get("delta", "")
+                elif event == "search" and data.get("sources"):
+                    sources = data["sources"]
                 yield sse_event(event, data)
         except Exception as exc:  # upstream failure
             failed = True
@@ -101,7 +106,7 @@ async def chat(
             # Runs on success, upstream error and client disconnect (CancellationError).
             # Shielded so a cancellation cannot abort the write itself.
             saved = None
-            if content or reasoning:
+            if content or reasoning or sources:
                 try:
                     saved = await asyncio.shield(persist())
                 except BaseException:
