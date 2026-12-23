@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 import httpx
 
 from .config import settings
+from .meta import with_reminder
 
 logger = logging.getLogger("deepseek")
 
@@ -16,7 +17,12 @@ def build_payload(
     # deepseek-v4-pro; web search must run on deepseek-flash.
     if web_search and model == "deepseek-v4-pro":
         model = "deepseek-flash"
-    payload: dict = {"model": model, "messages": messages, "stream": True}
+    payload: dict = {
+        "model": model,
+        # The API has no clock; tell the model today's date.
+        "messages": with_reminder(messages),
+        "stream": True,
+    }
     # Upstream defaults to thinking ON, so "off" must be stated explicitly.
     if thinking:
         payload["thinking"] = {"type": "enabled"}
