@@ -1,13 +1,14 @@
+import asyncio
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ..db import get_db, get_session_factory
 from ..deps import get_current_user
-from ..models import Conversation, Message, User
+from ..models import Conversation, Message, User, utcnow
 from ..schemas import ALLOWED_MODELS, ChatIn
 from ..sse import sse_event
 from .. import deepseek
@@ -66,6 +67,26 @@ async def chat(
     async def event_stream() -> AsyncIterator[str]:
         content = ""
         reasoning = ""
+        failed = False
+
+        async def persist() -> Message:
+            async with session_factory() as save_db:
+                saved = Message(
+                    conversation_id=conv_id,
+                    role="assistant",
+                    content=content,
+                    reasoning=reasoning or None,
+                )
+                save_db.add(saved)
+                await save_db.execute(
+                    update(Conversation)
+                    .where(Conversation.id == conv_id)
+                    .values(updated_at=utcnow())
+                )
+                await save_db.commit()
+                await save_db.refresh(saved)
+                return saved
+
         try:
             async for event, data in deepseek.map_events(deepseek.stream_upstream(payload)):
                 if event == "content":
@@ -73,25 +94,20 @@ async def chat(
                 elif event == "reasoning":
                     reasoning += data.get("delta", "")
                 yield sse_event(event, data)
-        except Exception as exc:  # upstream failure or disconnect
+        except Exception as exc:  # upstream failure
+            failed = True
             yield sse_event("error", {"message": f"上游服务异常：{type(exc).__name__}"})
-            return
+        finally:
+            # Runs on success, upstream error and client disconnect (CancellationError).
+            # Shielded so a cancellation cannot abort the write itself.
+            saved = None
+            if content or reasoning:
+                try:
+                    saved = await asyncio.shield(persist())
+                except BaseException:
+                    saved = None
 
-        async with session_factory() as save_db:
-            saved = Message(
-                conversation_id=conv_id,
-                role="assistant",
-                content=content,
-                reasoning=reasoning or None,
-            )
-            save_db.add(saved)
-            await save_db.execute(
-                update(Conversation)
-                .where(Conversation.id == conv_id)
-                .values(updated_at=func.now())
-            )
-            await save_db.commit()
-            await save_db.refresh(saved)
+        if saved is not None and not failed:
             yield sse_event("done", {"message_id": saved.id, "conversation_id": conv_id})
 
     return StreamingResponse(event_stream(), media_type="text/event-stream", headers=SSE_HEADERS)

@@ -1,9 +1,14 @@
 import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
+
+
+def utcnow() -> datetime.datetime:
+    return datetime.datetime.now(datetime.timezone.utc)
 
 
 class User(Base):
@@ -13,7 +18,7 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime, server_default=func.now()
+        DATETIME(fsp=6), default=utcnow
     )
 
 
@@ -27,10 +32,12 @@ class Conversation(Base):
     title: Mapped[str] = mapped_column(String(255), nullable=False, default="新会话")
     model: Mapped[str] = mapped_column(String(50), nullable=False, default="deepseek-flash")
     created_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime, server_default=func.now()
+        DATETIME(fsp=6), default=utcnow
     )
+    # Activity clock: bumped by chat only, so recency ordering survives same-second
+    # ties and renaming does not jump an old conversation to the top.
     updated_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime, server_default=func.now(), onupdate=func.now()
+        DATETIME(fsp=6), default=utcnow, index=True
     )
 
 
@@ -53,5 +60,5 @@ class Message(Base):
         Text(length=LONGTEXT_LEN), nullable=True
     )
     created_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime, server_default=func.now()
+        DATETIME(fsp=6), default=utcnow
     )

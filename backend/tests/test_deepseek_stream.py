@@ -16,10 +16,10 @@ def test_build_payload_enables_thinking_and_effort():
 
 
 def test_build_payload_adds_web_search_tool():
-    payload = build_payload([{"role": "user", "content": "hi"}], "deepseek-v4-pro", False, True)
+    payload = build_payload([{"role": "user", "content": "hi"}], "deepseek-flash", False, True)
     assert payload["tools"] == [{"type": "deepseek_web_search"}]
     assert "thinking" not in payload
-    assert payload["model"] == "deepseek-v4-pro"
+    assert payload["model"] == "deepseek-flash"
 
 
 async def test_map_events_splits_reasoning_and_content():

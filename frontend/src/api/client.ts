@@ -28,18 +28,17 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token) headers.Authorization = `Bearer ${token}`
 
   const res = await fetch(path, { ...init, headers })
-  if (res.status === 401) {
-    setToken(null)
-    throw new ApiError(401, '登录状态已失效，请重新登录')
-  }
   if (!res.ok) {
-    let detail = `请求失败（${res.status}）`
+    let detail = res.status === 401 ? '登录状态已失效，请重新登录' : `请求失败（${res.status}）`
     try {
       const body = await res.json()
       if (typeof body.detail === 'string') detail = body.detail
     } catch {
       /* non-JSON error body */
     }
+    // A 401 on a guarded call means the stored token is dead; clear it.
+    // Login/register 401s are bad credentials, not expiry — keep the token.
+    if (res.status === 401 && token) setToken(null)
     throw new ApiError(res.status, detail)
   }
   if (res.status === 204) return undefined as T
