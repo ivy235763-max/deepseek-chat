@@ -59,6 +59,10 @@ class Message(Base):
     reasoning: Mapped[str | None] = mapped_column(
         Text(length=LONGTEXT_LEN), nullable=True
     )
+    # JSON list of {"url", "title"} from web search; NULL when search was off.
+    sources: Mapped[str | None] = mapped_column(
+        Text(length=LONGTEXT_LEN), nullable=True
+    )
     created_at: Mapped[datetime.datetime] = mapped_column(
         DATETIME(fsp=6), default=utcnow
     )

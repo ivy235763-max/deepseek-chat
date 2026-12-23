@@ -47,6 +47,7 @@ class MessageOut(BaseModel):
     role: str
     content: str
     reasoning: str | None
+    sources: list[dict] | None = None
     created_at: datetime.datetime
 
 

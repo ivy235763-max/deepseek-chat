@@ -1,3 +1,5 @@
+import json
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -101,4 +103,21 @@ async def list_messages(
         .where(Message.conversation_id == conv_id)
         .order_by(Message.id.asc())
     )
-    return list(rows)
+    return [_message_out(m) for m in rows]
+
+
+def _message_out(m: Message) -> MessageOut:
+    sources = None
+    if m.sources:
+        try:
+            sources = json.loads(m.sources)
+        except json.JSONDecodeError:
+            sources = None
+    return MessageOut(
+        id=m.id,
+        role=m.role,
+        content=m.content,
+        reasoning=m.reasoning,
+        sources=sources,
+        created_at=m.created_at,
+    )

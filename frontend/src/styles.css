@@ -118,13 +118,15 @@ input:focus, textarea:focus { border-color: var(--accent); }
 .conv-item.active { background: var(--user-bubble); color: #fff; }
 .conv-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conv-item .del {
-  visibility: hidden;
   border: none;
   background: none;
   color: var(--danger);
   padding: 0 4px;
+  opacity: 0.45;
+  transition: opacity 0.15s;
 }
-.conv-item:hover .del { visibility: visible; }
+.conv-item:hover .del,
+.conv-item.active .del { opacity: 1; }
 .rename-input { padding: 6px 8px; }
 
 .main { display: flex; flex-direction: column; min-height: 0; }
